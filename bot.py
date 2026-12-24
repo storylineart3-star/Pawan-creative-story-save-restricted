@@ -1,9 +1,10 @@
-import asyncio, hmac, html, os, re, signal
+import asyncio, hmac, html, logging, os, re, signal
 from aiohttp import web
 from telethon import TelegramClient, events
 from telethon.errors import FloodWaitError, SessionPasswordNeededError
 from telethon.sessions import StringSession
 
+logging.basicConfig(level=logging.INFO)
 API_ID = int(os.environ["API_ID"])
 API_HASH = os.environ["API_HASH"]
 BOT_TOKEN = os.environ["BOT_TOKEN"]
@@ -23,7 +24,7 @@ lock = asyncio.Lock()
 @bot.on(events.NewMessage(incoming=True, pattern=LINK.search))
 async def handle(event):
     # Only you can use it; forwarded posts that contain links are ignored
-    if event.sender_id != OWNER_ID or event.fwd_from or event.media and not event.web_preview:
+    if event.sender_id != OWNER_ID or event.fwd_from:
         return
     private, chat, first, last = LINK.search(event.raw_text).groups()
     first = int(first)
@@ -133,6 +134,18 @@ async def on_logout(event):
     if event.sender_id == OWNER_ID:
         await logout()
         await event.reply("Logged out.")
+
+
+@bot.on(events.NewMessage(incoming=True))
+async def status(event):
+    logging.info("Message received from %s", event.sender_id)
+    text = event.raw_text
+    if event.fwd_from or LINK.search(text) or text == "/logout":
+        return
+    if event.sender_id != OWNER_ID:
+        return await event.reply(f"Not authorised. Your ID is {event.sender_id}.")
+    state = "logged in" if user else "not logged in, open your Render URL"
+    await event.reply(f"Bot is running ({state}). Send a t.me message link.")
 
 
 async def main():
